@@ -9,9 +9,9 @@ declare(strict_types=1);
 
 namespace Owebia\SharedPhpConfig\Logger;
 
-use Magento\Framework\Logger\Monolog;
+use Monolog\Logger;
 
-class ParserDebugLogger extends Monolog
+class ParserDebugLogger extends Logger
 {
     /**
      * @param string $title
