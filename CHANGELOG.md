@@ -3,6 +3,10 @@
 
 Module: `owebia/magento2-module-shared-php-config`
 
+### 6.1.7 (Nov 26, 2026)
+- ✨ strings with variables in the configuration (`"price: $a"`, `"{$item->sku}"`)
+- improve log and debug messages: in English whatever the locale of the admin
+
 ### 6.1.6 (Nov 26, 2026)
 - 🔒 security (admin): a callback of the configuration can no longer be any PHP function
 - 🔒 security (admin): only getters on Magento objects (`get*`, `is*`, `has*`), no database access (`save()`…)
