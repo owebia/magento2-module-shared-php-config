@@ -10,13 +10,25 @@ declare(strict_types=1);
 namespace Owebia\SharedPhpConfig\Model\Wrapper;
 
 use Magento\Quote\Model\Quote as QuoteModel;
+use Magento\Quote\Model\Quote\Address as QuoteAddress;
 use Magento\Quote\Model\Quote\Address\RateRequest;
+use Magento\Quote\Model\Quote\Item\AbstractItem;
 use Magento\Tax\Model\Config as TaxConfig;
 use Owebia\SharedPhpConfig\Model\Wrapper\Request as RequestWrapper;
 use Owebia\SharedPhpConfig\Model\WrapperContext;
 
 class Quote extends SourceWrapper
 {
+    /**
+     * Totals summed on the quote only after the rates are collected
+     */
+    private const ADDRESS_TOTALS = [
+        'subtotal',
+        'base_subtotal',
+        'subtotal_with_discount',
+        'base_subtotal_with_discount',
+    ];
+
     /**
      * @var string[]
      */
@@ -100,7 +112,36 @@ class Quote extends SourceWrapper
                 return $this->cache[$key] ?? null;
         }
 
+        // While the rates are collected, the totals of the quote are those of the previous collect:
+        // read them on the address being rated, already set by the subtotal and discount collectors
+        if (in_array($key, self::ADDRESS_TOTALS, true)) {
+            $address = $this->getRatedAddress();
+            if ($address && $address->getData($key) !== null) {
+                return $address->getData($key);
+            }
+        }
+
         return parent::loadData($key);
+    }
+
+    /**
+     * Address whose rates are being collected
+     *
+     * @return QuoteAddress|null
+     */
+    private function getRatedAddress(): ?QuoteAddress
+    {
+        $request = $this->requestWrapper ? $this->requestWrapper->getSource() : null;
+        if (!$request instanceof RateRequest) {
+            return null;
+        }
+
+        foreach ((array) $request->getAllItems() as $item) {
+            if ($item instanceof AbstractItem && ($address = $item->getAddress()) instanceof QuoteAddress) {
+                return $address;
+            }
+        }
+        return null;
     }
 
     /**
