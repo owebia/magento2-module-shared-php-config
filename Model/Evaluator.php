@@ -376,7 +376,7 @@ class Evaluator
      */
     private function evalNodeExprArrayDimFetch(ParserContextInterface $context, Node\Expr\ArrayDimFetch $expr)
     {
-        $propertyName = $this->evl($context, $expr->dim);
+        $propertyName = $this->toArrayKey($this->evl($context, $expr->dim));
         $variable = $this->evl($context, $expr->var);
         if ($variable instanceof Node\Expr\ArrayItem) {
             $variable = $this->evl($context, $variable->value);
@@ -388,13 +388,33 @@ class Evaluator
             $variableName = $expr->var->name ?? '';
             return $this->error("Unsupported ArrayDimFetch expression"
                 . " - Variable \${$variableName} is not an array", $expr);
-        } elseif (is_array($variable) && isset($variable[$propertyName])) {
+        } elseif (is_array($variable) && array_key_exists($propertyName, $variable)) {
+            // A key with a null value exists: null, not an undefined index
             return $this->debug($context, $expr, $variable[$propertyName]);
-        } elseif (is_array($variable) && !isset($variable[$propertyName])) {
+        } elseif (is_array($variable)) {
             $this->debug($context, $expr, null);
             throw new OutOfBoundsException("Undefined index: $propertyName", static::UNDEFINED_INDEX);
         }
         return $this->error("Unsupported ArrayDimFetch expression", $expr);
+    }
+
+    /**
+     * The key of an array as PHP casts it (null is '', a bool is 0 or 1, an integral float an int): PHP 8.5
+     * deprecates null as an array offset, and a deprecation stops the evaluation in Magento
+     *
+     * @param mixed $key
+     * @return mixed
+     */
+    private function toArrayKey($key)
+    {
+        if ($key === null) {
+            return '';
+        } elseif (is_bool($key)) {
+            return (int)$key;
+        } elseif (is_float($key) && floor($key) === $key && abs($key) <= PHP_INT_MAX) {
+            return (int)$key;
+        }
+        return $key;
     }
 
     /**
@@ -440,7 +460,8 @@ class Evaluator
             $rootVar = $expr->var;
             $indexes = [];
             while (isset($rootVar->var)) {
-                $indexes[] = isset($rootVar->dim) ? $this->evl($context, $rootVar->dim) : null;
+                // false: $a[] = … (append); a key evaluated to null is '', as in PHP
+                $indexes[] = isset($rootVar->dim) ? $this->toArrayKey($this->evl($context, $rootVar->dim)) : false;
                 $rootVar = $rootVar->var;
             }
             $rootVariableName = $rootVar->name;
@@ -449,11 +470,16 @@ class Evaluator
             $indexes = array_reverse($indexes);
             $lastIndex = array_pop($indexes);
             foreach ($indexes as $index) {
+                if ($index === false) {
+                    $tmpArray[] = null;
+                    end($tmpArray);
+                    $index = key($tmpArray);
+                }
                 $tmpArray =& $tmpArray[$index];
             }
 
             $value = $this->evl($context, $expr->expr);
-            if ($lastIndex === null) {
+            if ($lastIndex === false) {
                 $tmpArray[] = $value;
             } else {
                 $tmpArray[$lastIndex] = $value;
