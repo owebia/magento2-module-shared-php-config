@@ -7,26 +7,50 @@
 
 namespace Owebia\SharedPhpConfig\Controller\Adminhtml\Debug;
 
+use Magento\Framework\App\Action\HttpGetActionInterface;
 use Magento\Framework\App\Filesystem\DirectoryList;
+use Magento\Framework\Data\Form\FormKey;
+use Magento\Framework\Escaper;
 use Magento\Framework\Filesystem;
 
-class Index extends \Magento\Backend\App\Action
+class Index extends \Magento\Backend\App\Action implements HttpGetActionInterface
 {
+    /**
+     * Same access as the shipping methods configuration, where the debug log is enabled
+     */
+    public const ADMIN_RESOURCE = 'Magento_Shipping::carriers';
+
     /**
      * @var \Magento\Framework\Controller\Result\RawFactory
      */
     private $resultRawFactory;
 
     /**
+     * @var FormKey
+     */
+    private $formKey;
+
+    /**
+     * @var Escaper
+     */
+    private $escaper;
+
+    /**
      * @param \Magento\Backend\App\Action\Context $context
      * @param \Magento\Framework\Controller\Result\RawFactory $resultRawFactory
+     * @param FormKey $formKey
+     * @param Escaper $escaper
      */
     public function __construct(
         \Magento\Backend\App\Action\Context $context,
-        \Magento\Framework\Controller\Result\RawFactory $resultRawFactory
+        \Magento\Framework\Controller\Result\RawFactory $resultRawFactory,
+        FormKey $formKey,
+        Escaper $escaper
     ) {
         parent::__construct($context);
         $this->resultRawFactory = $resultRawFactory;
+        $this->formKey = $formKey;
+        $this->escaper = $escaper;
     }
 
     /**
@@ -51,6 +75,8 @@ class Index extends \Magento\Backend\App\Action
         if (!$content || !trim($content)) {
             $content = "<p>The debug log is empty</p>";
         }
+        $clearUrl = $this->escaper->escapeUrl($this->getUrl('owebia_advancedsettingcore/debug/clear'));
+        $formKey = $this->escaper->escapeHtmlAttr($this->formKey->getFormKey());
         $content = <<<EOD
 <!doctype html>
 <html>
@@ -70,6 +96,7 @@ body{padding-top:15px}
     line-height: 1.36;
     z-index: 1000;
 }
+.clearlog{border-style:solid;border-width:1px}
 .clearlog:hover{color:#fff;text-decoration:none;background:red}
 pre{margin:0;padding:0;border-radius:0;}
 pre + pre{border-top:0}
@@ -104,7 +131,10 @@ div[data-target]:before {
 </style>
 </head>
 <body>
-<a href="{$this->getUrl('owebia_advancedsettingcore/debug/clear')}" class="clearlog">&times; Clear Log</a>
+<form method="post" action="{$clearUrl}">
+    <input type="hidden" name="form_key" value="{$formKey}"/>
+    <button type="submit" class="clearlog">&times; Clear Log</button>
+</form>
 <div class=container-fluid>
     <div class=row>
         <div class=col-sm-6 id="root">

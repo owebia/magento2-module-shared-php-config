@@ -7,12 +7,18 @@
 
 namespace Owebia\SharedPhpConfig\Controller\Adminhtml\Debug;
 
+use Magento\Framework\App\Action\HttpPostActionInterface;
 use Magento\Framework\App\Filesystem\DirectoryList;
 use Magento\Framework\Controller\ResultFactory;
 use Magento\Framework\Filesystem;
 
-class Clear extends \Magento\Backend\App\Action
+class Clear extends \Magento\Backend\App\Action implements HttpPostActionInterface
 {
+    /**
+     * Same access as the shipping methods configuration, where the debug log is enabled
+     */
+    public const ADMIN_RESOURCE = 'Magento_Shipping::carriers';
+
     /**
      * @return \Magento\Backend\Model\View\Result\Redirect
      */
