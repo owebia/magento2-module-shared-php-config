@@ -836,7 +836,7 @@ class Evaluator
     private function evalNodeExprFuncCall(ParserContextInterface $context, Node\Expr\FuncCall $expr)
     {
         if ($expr->name instanceof Node\Name && ($parts = $expr->name->getParts())) {
-            if (empty($parts) || count($parts) != 1) {
+            if (count($parts) != 1) {
                 return $this->error("Unsupported FuncCall expression", $expr);
             }
 
@@ -855,12 +855,14 @@ class Evaluator
                 return $this->error("Unsupported FuncCall expression - Unkown function", $expr);
             }
 
-            if (!is_callable($variable)) {
+            // Only an anonymous function or an allowed function, never any PHP callable
+            $callback = CallbackResolver::tryResolve($context->getFunctionProviderPool(), $variable);
+            if (!isset($callback)) {
                 return $this->error("Unsupported FuncCall expression - Variable is not a function", $expr);
             }
 
             $args = $this->evaluateArgs($context, $expr);
-            $result = $this->callFunction($variable, $args);
+            $result = $this->callFunction($callback, $args);
             return $this->debug($context, $expr, $result);
         } else {
             return $this->error("Unsupported FuncCall expression", $expr);
@@ -885,13 +887,19 @@ class Evaluator
         }
 
         $method = null;
+        $isSourceMethod = false;
         $variableName = $expr->var->name ?? '';
         if (!isset($variable)) {
             return $this->error("Unsupported MethodCall expression"
                 . " - Unkown variable \${$variableName}", $expr);
         }
-        if (is_object($variable) && isset($variable->{$methodName}) && is_callable($variable->{$methodName})) {
-            $method = $variable->{$methodName};
+        $pool = $context->getFunctionProviderPool();
+        // A property or an array item is called only if it is an anonymous function or an allowed function
+        if (is_object($variable)
+            && isset($variable->{$methodName})
+            && ($callback = CallbackResolver::tryResolve($pool, $variable->{$methodName}))
+        ) {
+            $method = $callback;
         } elseif ($variable instanceof AbstractWrapper && is_callable([
             $variable,
             $methodName
@@ -904,12 +912,23 @@ class Evaluator
             $variable->getSource(),
             $methodName
         ])) {
+            // The Magento object behind the wrapper: getters only, never the infrastructure
+            if (!SourceMethodGuard::isMethodAllowed($variable->getSource(), (string) $methodName)) {
+                return $this->error(
+                    "Unsupported MethodCall expression - Method `$methodName` is not allowed",
+                    $expr
+                );
+            }
             $method = [
                 $variable->getSource(),
                 $methodName,
             ];
-        } elseif (is_array($variable) && isset($variable[$methodName]) && is_callable($variable[$methodName])) {
-            $method = $variable[$methodName];
+            $isSourceMethod = true;
+        } elseif (is_array($variable)
+            && isset($variable[$methodName])
+            && ($callback = CallbackResolver::tryResolve($pool, $variable[$methodName]))
+        ) {
+            $method = $callback;
         }
         if (!$method) {
             return $this->error(
@@ -919,6 +938,12 @@ class Evaluator
         }
         $args = $this->evaluateArgs($context, $expr);
         $result = $this->callFunction($method, $args);
+        if ($isSourceMethod && SourceMethodGuard::isInfrastructure($result)) {
+            return $this->error(
+                "Unsupported MethodCall expression - Method `$methodName` returns a forbidden object",
+                $expr
+            );
+        }
         $result = $this->wrapperContext->wrap($result);
         return $this->debug($context, $expr, $result);
     }

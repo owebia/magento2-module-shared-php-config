@@ -30,10 +30,11 @@ class AnonymousFunctionTest extends AbstractTestCase
      */
     public function testGlobalVariable()
     {
-        $this->parse('$a = 2; $b = 2; $c = 2;
-                $fn = function ($b) { global $a, $b; $b = 3; $c = 3; return $a + $b; };
-                $d = $fn(3);
-            ')
+        $this->parse(<<<'CONFIG'
+            $a = 2; $b = 2; $c = 2;
+            $fn = function ($b) { global $a, $b; $b = 3; $c = 3; return $a + $b; };
+            $d = $fn(3);
+            CONFIG)
             ->assertVariableSame('$b', 3)
             ->assertVariableSame('$c', 2)
             ->assertVariableSame('$d', 5);

@@ -9,10 +9,30 @@ declare(strict_types=1);
 
 namespace Owebia\SharedPhpConfig\Model\FunctionProvider;
 
+use Magento\Framework\Exception\LocalizedException;
 use Owebia\SharedPhpConfig\Api\FunctionProviderInterface;
+use Owebia\SharedPhpConfig\Api\ParserContextInterface;
+use Owebia\SharedPhpConfig\Api\RequiresParserContextInterface;
+use Owebia\SharedPhpConfig\Model\CallbackResolver;
 
-class NativePhpFunctionProvider implements FunctionProviderInterface
+class NativePhpFunctionProvider implements FunctionProviderInterface, RequiresParserContextInterface
 {
+    /**
+     * Position of the callback argument of the allowed functions that take one
+     *
+     * @var int[]
+     */
+    private const CALLBACK_ARGUMENT_POSITIONS = [
+        'array_filter' => 1,
+        'array_map' => 0,
+        'array_reduce' => 1,
+    ];
+
+    /**
+     * @var ParserContextInterface|null
+     */
+    private ?ParserContextInterface $parserContext = null;
+
     /**
      * @var string[]
      */
@@ -73,12 +93,32 @@ class NativePhpFunctionProvider implements FunctionProviderInterface
     }
 
     /**
+     * @param ParserContextInterface $parserContext
+     */
+    public function setParserContext(ParserContextInterface $parserContext): void
+    {
+        $this->parserContext = $parserContext;
+    }
+
+    /**
      * @param string $name
      * @param array $arguments
      * @return mixed
+     * @throws LocalizedException
      */
     public function __call($name, $arguments)
     {
+        if (!in_array($name, $this->allowedFunctions, true)) {
+            throw new LocalizedException(__("Unknown function '%1'", $name));
+        }
+        $position = self::CALLBACK_ARGUMENT_POSITIONS[$name] ?? null;
+        if (isset($position) && isset($arguments[$position])) {
+            // A string or an array callback would call any PHP function: resolve it against the allowed functions
+            $arguments[$position] = CallbackResolver::resolve(
+                $this->parserContext ? $this->parserContext->getFunctionProviderPool() : null,
+                $arguments[$position]
+            );
+        }
         // phpcs:ignore Magento2.Functions.DiscouragedFunction.Discouraged
         return call_user_func_array($name, $arguments);
     }
