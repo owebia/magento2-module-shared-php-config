@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Owebia\SharedPhpConfig\Model;
 
 use Magento\Framework\Escaper;
+use Magento\Framework\Exception\LocalizedException;
 use Owebia\SharedPhpConfig\Api\ParserContextInterface;
 use Owebia\SharedPhpConfig\Api\ParserInterface;
 use Owebia\SharedPhpConfig\Logger\ParserDebugLogger;
@@ -105,9 +106,9 @@ class Parser implements ParserInterface
             }
         } catch (\Throwable $e) {
             // Also the errors of PHP (\Error: ValueError, DivisionByZeroError, TypeError…), not to stop the checkout
-            $this->logger->error('Shipping configuration: ' . $e->getMessage(), ['exception' => $e]);
+            $this->logger->error('Shipping configuration: ' . $this->logMessage($e), ['exception' => $e]);
             $context->getDebug()
-                && $this->debugLogger->debug($context->getDebugPrefix() . " - Error - " . $e->getMessage());
+                && $this->debugLogger->debug($context->getDebugPrefix() . " - Error - " . $this->logMessage($e));
         }
 
         $t1 = microtime(true);
@@ -133,15 +134,27 @@ class Parser implements ParserInterface
             // The statement is skipped, the next ones are evaluated; the details go to the log and the debug output,
             // never to the customer (the error is shown at the checkout)
             $this->logger->warning(
-                'Shipping configuration: ' . $e->getMessage() . ' in `' . $evaluator->prettyPrint($node) . '`',
+                'Shipping configuration: ' . $this->logMessage($e) . ' in `' . $evaluator->prettyPrint($node) . '`',
                 ['exception' => $e]
             );
             $context->addError((string)__('Error in the shipping configuration'));
             if ($context->getDebug()) {
-                $msg = $evaluator->getDebugOutput() . $e->getMessage();
+                $msg = $evaluator->getDebugOutput() . $this->logMessage($e);
                 $this->addDebug($evaluator, $node, $msg, 'panel-danger');
             }
         }
+    }
+
+    /**
+     * The message of an error for the log and the debug output, in English whatever the locale of the page: they are
+     * read by the integrator, and one message in the language of the admin next to one in English was confusing
+     *
+     * @param \Throwable $e
+     * @return string
+     */
+    private function logMessage(\Throwable $e): string
+    {
+        return $e instanceof LocalizedException ? $e->getLogMessage() : $e->getMessage();
     }
 
     /**

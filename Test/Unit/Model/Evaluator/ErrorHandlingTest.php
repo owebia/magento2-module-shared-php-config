@@ -9,8 +9,16 @@ declare(strict_types=1);
 
 namespace Owebia\SharedPhpConfig\Test\Unit\Model\Evaluator;
 
+use Magento\Framework\Escaper;
+use Magento\Framework\ObjectManagerInterface;
+use Magento\Framework\Phrase;
+use Magento\Framework\Phrase\RendererInterface;
+use Owebia\SharedPhpConfig\Logger\ParserDebugLogger;
+use Owebia\SharedPhpConfig\Model\Evaluator;
+use Owebia\SharedPhpConfig\Model\Parser;
 use Owebia\SharedPhpConfig\Model\ParserContext;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use Psr\Log\LoggerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
@@ -145,5 +153,42 @@ class ErrorHandlingTest extends AbstractTestCase
             CONFIG)
             ->assertVariableSame('$a', ['' => 1, 0 => 2, 1 => 3])
             ->assertVariableSame('$b', [['x'], ['y']]);
+    }
+
+    /**
+     * The log is read by the integrator: in English whatever the locale (one message translated next to one in
+     * English was confusing); the customer still gets the translated « Error in the shipping configuration »
+     */
+    public function testLogInEnglishWhateverTheLocale(): void
+    {
+        $logged = [];
+        $logger = $this->createStub(LoggerInterface::class);
+        $logger->method('warning')->willReturnCallback(function ($message) use (&$logged) {
+            $logged[] = $message;
+        });
+        $objectManager = $this->createStub(ObjectManagerInterface::class);
+        $wrapperContext = $this->newWrapperContext($objectManager);
+        $this->parser = new Parser(
+            $this->createStub(Escaper::class),
+            new Evaluator($this->createStub(Escaper::class), $wrapperContext),
+            new \PhpParser\ParserFactory(),
+            $this->createStub(ParserDebugLogger::class),
+            $logger
+        );
+        $renderer = Phrase::getRenderer();
+        Phrase::setRenderer(new class implements RendererInterface {
+            public function render(array $source, array $arguments)
+            {
+                return 'TRADUIT';
+            }
+        });
+        try {
+            $this->parser->parse($this->parserContext, '$a = unknown_function();');
+        } finally {
+            Phrase::setRenderer($renderer);
+        }
+        $this->assertCount(1, $logged);
+        $this->assertStringContainsString("Unknown function 'unknown_function'", $logged[0]);
+        $this->assertStringNotContainsString('TRADUIT', $logged[0]);
     }
 }
