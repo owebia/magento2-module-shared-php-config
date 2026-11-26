@@ -36,31 +36,45 @@ class Index extends \Magento\Backend\App\Action implements HttpGetActionInterfac
     private $escaper;
 
     /**
+     * @var Filesystem
+     */
+    private Filesystem $filesystem;
+
+    /**
+     * Admin URLs, from the context: getUrl() of the deprecated `Action` is not used
+     *
+     * @var \Magento\Backend\Model\UrlInterface
+     */
+    private \Magento\Backend\Model\UrlInterface $backendUrl;
+
+    /**
      * @param \Magento\Backend\App\Action\Context $context
      * @param \Magento\Framework\Controller\Result\RawFactory $resultRawFactory
      * @param FormKey $formKey
      * @param Escaper $escaper
+     * @param Filesystem $filesystem
      */
     public function __construct(
         \Magento\Backend\App\Action\Context $context,
         \Magento\Framework\Controller\Result\RawFactory $resultRawFactory,
         FormKey $formKey,
-        Escaper $escaper
+        Escaper $escaper,
+        Filesystem $filesystem
     ) {
         parent::__construct($context);
         $this->resultRawFactory = $resultRawFactory;
         $this->formKey = $formKey;
         $this->escaper = $escaper;
+        $this->filesystem = $filesystem;
+        $this->backendUrl = $context->getBackendUrl();
     }
 
     /**
-     * @return \Magento\Backend\Model\View\Result\Redirect
+     * @return \Magento\Framework\Controller\Result\Raw
      */
     public function execute()
     {
-        /** @var Filesystem $filesystem */
-        $filesystem = $this->_objectManager->get(Filesystem::class);
-        $readInterface = $filesystem->getDirectoryRead(DirectoryList::ROOT);
+        $readInterface = $this->filesystem->getDirectoryRead(DirectoryList::ROOT);
 
         $path = '/var/log/owebia_advancedsettingcore.log';
         if (!$readInterface->isExist($path)) {
@@ -75,7 +89,7 @@ class Index extends \Magento\Backend\App\Action implements HttpGetActionInterfac
         if (!$content || !trim($content)) {
             $content = "<p>The debug log is empty</p>";
         }
-        $clearUrl = $this->escaper->escapeUrl($this->getUrl('owebia_advancedsettingcore/debug/clear'));
+        $clearUrl = $this->escaper->escapeUrl($this->backendUrl->getUrl('owebia_advancedsettingcore/debug/clear'));
         $formKey = $this->escaper->escapeHtmlAttr($this->formKey->getFormKey());
         $content = <<<EOD
 <!doctype html>

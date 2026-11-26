@@ -20,18 +20,41 @@ class Clear extends \Magento\Backend\App\Action implements HttpPostActionInterfa
     public const ADMIN_RESOURCE = 'Magento_Shipping::carriers';
 
     /**
+     * Declared here, set from the context: the inherited one belongs to the deprecated `Action`
+     *
+     * @var ResultFactory
+     */
+    protected $resultFactory;
+
+    /**
+     * @var Filesystem
+     */
+    private Filesystem $filesystem;
+
+    /**
+     * @param \Magento\Backend\App\Action\Context $context
+     * @param Filesystem $filesystem
+     */
+    public function __construct(
+        \Magento\Backend\App\Action\Context $context,
+        Filesystem $filesystem
+    ) {
+        parent::__construct($context);
+        $this->resultFactory = $context->getResultFactory();
+        $this->filesystem = $filesystem;
+    }
+
+    /**
      * @return \Magento\Backend\Model\View\Result\Redirect
      */
     public function execute()
     {
-        /** @var Filesystem $filesystem */
-        $filesystem = $this->_objectManager->get(Filesystem::class);
-        $writeInterface = $filesystem->getDirectoryWrite(DirectoryList::LOG);
+        $writeInterface = $this->filesystem->getDirectoryWrite(DirectoryList::LOG);
 
         $writeInterface->writeFile('owebia_advancedsettingcore.log', '');
 
         /** @var \Magento\Backend\Model\View\Result\Redirect $resultRedirect */
         $resultRedirect = $this->resultFactory->create(ResultFactory::TYPE_REDIRECT);
-        return $resultRedirect->setUrl($this->getUrl('owebia_advancedsettingcore/debug/index'));
+        return $resultRedirect->setPath('owebia_advancedsettingcore/debug/index');
     }
 }

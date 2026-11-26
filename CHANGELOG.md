@@ -3,6 +3,9 @@
 
 Module: `owebia/magento2-module-shared-php-config`
 
+### 6.1.8-wip (Nov 26, 2026)
+- chore: replace deprecated Magento calls in the debug log controllers (object manager, `getUrl()`)
+
 ### 6.1.7 (Nov 26, 2026)
 - ✨ strings with variables in the configuration (`"price: $a"`, `"{$item->sku}"`)
 - improve log and debug messages: in English whatever the locale of the admin
