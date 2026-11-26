@@ -9,23 +9,23 @@ declare(strict_types=1);
 
 namespace Owebia\SharedPhpConfig\Test\Unit\Model\Evaluator;
 
+use Magento\Backend\Model\Auth\Session as BackendAuthSession;
+use Magento\Framework\DataObject;
+use Magento\Framework\Escaper;
 use Magento\Framework\ObjectManagerInterface;
 use Owebia\SharedPhpConfig\Model\Evaluator;
 use Owebia\SharedPhpConfig\Model\FunctionProviderPool;
 use Owebia\SharedPhpConfig\Model\Parser;
 use Owebia\SharedPhpConfig\Model\ParserContext;
+use Owebia\SharedPhpConfig\Logger\ParserDebugLogger;
 use Owebia\SharedPhpConfig\Model\Registry;
 use Owebia\SharedPhpConfig\Model\Wrapper\SourceWrapper;
 use Owebia\SharedPhpConfig\Model\WrapperContext;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 
 abstract class AbstractTestCase extends TestCase
 {
-    /**
-     * @var \Magento\Framework\TestFramework\Unit\Helper\ObjectManager
-     */
-    protected $objectManager;
-
     /**
      * @var string
      */
@@ -43,7 +43,6 @@ abstract class AbstractTestCase extends TestCase
 
     protected function setUp(): void
     {
-        $this->objectManager = new \Magento\Framework\TestFramework\Unit\Helper\ObjectManager($this);
         $this->init();
     }
 
@@ -52,37 +51,46 @@ abstract class AbstractTestCase extends TestCase
      */
     protected function init(): self
     {
-        $objectManager = $this->getMockBuilder(ObjectManagerInterface::class)
-            ->disableOriginalConstructor()
-            ->setMethods(['create', 'get', 'configure'])
-            ->getMock();
-        $wrapperContext = $this->objectManager->getObject(WrapperContext::class, [
-            'objectManager' => $objectManager,
-        ]);
-        $objectManager->expects($this->any())
-            ->method('create')
-            ->will($this->returnCallback(function ($type, $args) use ($wrapperContext) {
-                try {
-                    $args['wrapperContext'] = $wrapperContext;
-                    $res = $this->objectManager->getObject(SourceWrapper::class, $args);
-                } catch (\Exception $e) {
-                    //echo $e->getMessage() . "\n";
-                    //echo $e->getTraceAsString();
+        $objectManager = $this->createStub(ObjectManagerInterface::class);
+        $wrapperContext = $this->newWrapperContext($objectManager);
+        $objectManager->method('create')
+            ->willReturnCallback(function ($type, $args) use ($wrapperContext) {
+                // The cache of each wrapper: a real DataObject, a wrapper here would create its own cache endlessly
+                if (is_a($type, DataObject::class, true)) {
+                    return new $type($args['data'] ?? []);
                 }
-                return $res;
-            }));
-        $this->parserContext = $this->objectManager->getObject(ParserContext::class, [
-            'wrapperContext' => $wrapperContext,
-            'functionProviderPool' => $this->objectManager->getObject(FunctionProviderPool::class),
-            'registry' => $this->objectManager->getObject(Registry::class),
-        ]);
-        $this->parser = $this->objectManager->getObject(Parser::class, [
-            'parserContext' => $this->parserContext,
-            'evaluator' => $this->objectManager->getObject(Evaluator::class, ['wrapperContext' => $wrapperContext]),
-            'phpParserFactory' => $this->objectManager->getObject(\PhpParser\ParserFactory::class),
-        ]);
+                return new SourceWrapper($wrapperContext, $args['data'] ?? null);
+            });
+        $this->parserContext = new ParserContext($wrapperContext, new Registry(), new FunctionProviderPool());
+        $this->parser = $this->newParser($wrapperContext);
         $this->config = '';
         return $this;
+    }
+
+    /**
+     * Wrapper context of the tests: services unused by the evaluation are stubs
+     */
+    protected function newWrapperContext(ObjectManagerInterface $objectManager): WrapperContext
+    {
+        return new WrapperContext(
+            $this->createStub(Escaper::class),
+            $objectManager,
+            $this->createStub(BackendAuthSession::class)
+        );
+    }
+
+    /**
+     * Parser of the tests: services unused by the evaluation are stubs
+     */
+    protected function newParser(WrapperContext $wrapperContext): Parser
+    {
+        return new Parser(
+            $this->createStub(Escaper::class),
+            new Evaluator($this->createStub(Escaper::class), $wrapperContext),
+            new \PhpParser\ParserFactory(),
+            $this->createStub(ParserDebugLogger::class),
+            $this->createStub(LoggerInterface::class)
+        );
     }
 
     /**
