@@ -104,8 +104,9 @@ class Parser implements ParserInterface
                 $this->parseNode($context, $this->evaluator, $node);
                 $this->evaluator->reset();
             }
-        } catch (\Exception $e) {
-            $this->logger->debug($e);
+        } catch (\Throwable $e) {
+            // Also the errors of PHP (\Error: ValueError, DivisionByZeroError, TypeError…), not to stop the checkout
+            $this->logger->error('Shipping configuration: ' . $e->getMessage(), ['exception' => $e]);
             $context->getDebug()
                 && $this->debugLogger->debug($context->getDebugPrefix() . " - Error - " . $e->getMessage());
         }
@@ -129,8 +130,14 @@ class Parser implements ParserInterface
                 $msg = $evaluator->getDebugOutput();
                 $this->addDebug($evaluator, $node, $msg, 'panel-info');
             }
-        } catch (\Exception $e) {
-            $context->addError('Error ' . $e->getTraceAsString());
+        } catch (\Throwable $e) {
+            // The statement is skipped, the next ones are evaluated; the details go to the log and the debug output,
+            // never to the customer (the error is shown at the checkout)
+            $this->logger->warning(
+                'Shipping configuration: ' . $e->getMessage() . ' in `' . $evaluator->prettyPrint($node) . '`',
+                ['exception' => $e]
+            );
+            $context->addError((string)__('Error in the shipping configuration'));
             if ($context->getDebug()) {
                 $msg = $evaluator->getDebugOutput() . $e->getMessage();
                 $this->addDebug($evaluator, $node, $msg, 'panel-danger');
