@@ -1018,9 +1018,45 @@ class Evaluator
             case Node\Scalar\String_::class:
                 return $this->debug($context, $expr, $expr->value);
 
+            // "… $var …", "{$a['key']}", "{$item->sku}"
+            // nikic/php-parser:^4.0
+            // phpcs:ignore Magento2.PHP.LiteralNamespaces.LiteralClassUsage
+            case 'PhpParser\\Node\\Scalar\\Encapsed':
+            // nikic/php-parser:^5.0
+            // phpcs:ignore Magento2.PHP.LiteralNamespaces.LiteralClassUsage
+            case 'PhpParser\\Node\\Scalar\\InterpolatedString':
+                return $this->debug($context, $expr, $this->evalInterpolatedString($context, $expr));
+
             default:
                 return $this->error("Unsupported expression {$className}", $expr);
         }
+    }
+
+    /**
+     * A string with variables: the literal parts as they are, each expression evaluated and cast to string as PHP
+     * does; an array or an object is refused (PHP would give « Array » or fail)
+     *
+     * @param ParserContextInterface $context
+     * @param Node\Scalar $expr
+     * @return string
+     * @throws Exception
+     */
+    private function evalInterpolatedString(ParserContextInterface $context, Node\Scalar $expr): string
+    {
+        $result = '';
+        foreach ($expr->parts as $part) {
+            if (!$part instanceof Node\Expr) {
+                // InterpolatedStringPart (nikic/php-parser:^5.0), EncapsedStringPart (^4.0)
+                $result .= $part->value;
+                continue;
+            }
+            $value = $this->evl($context, $part);
+            if (isset($value) && !is_scalar($value)) {
+                return $this->error("Unsupported value in a string: " . (is_array($value) ? 'array' : 'object'), $part);
+            }
+            $result .= (string)$value;
+        }
+        return $result;
     }
 
     /**
