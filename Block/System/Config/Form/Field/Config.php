@@ -31,8 +31,8 @@ abstract class Config extends AbstractField
 
         $helpUrl = $this->getHelpUrl($element);
         $helpButton = !$helpUrl ? '' : <<<EOD
-            <a target="_blank" class="icon icon-help" href="{$this->escapeHtml($helpUrl)}"
-                title="{$this->escapeHtml(__('Help'))}"><span>{$this->escapeHtml(__('Help'))}</span></a>
+            <a target="_blank" class="icon icon-help" href="{$this->esc($helpUrl)}"
+                title="{$this->esc(__('Help'))}"><span>{$this->esc(__('Help'))}</span></a>
             EOD;
 
         return <<<EOD
@@ -47,12 +47,12 @@ abstract class Config extends AbstractField
         <div class="pceFullscreenOnly">
             <div class="row">
                 <div class="col-l-8 col-m-6">
-                    <span class="page-title">{$this->escapeHtml($this->getFullscreenTitle($element))}</span>
+                    <span class="page-title">{$this->esc($this->getFullscreenTitle($element))}</span>
                 </div>
                 <div class="pceToolbar col-l-4 col-m-6">
                     $helpButton
                     <a href="#" class="icon icon-check pceFullscreenOff"
-                        title="{$this->escapeHtml(__('Reduce'))}"><span>{$this->escapeHtml(__('Reduce'))}</span></a>
+                        title="{$this->esc(__('Reduce'))}"><span>{$this->esc(__('Reduce'))}</span></a>
                 </div>
             </div>
         </div>
@@ -73,16 +73,16 @@ EOD;
 
         $helpUrl = $this->getHelpUrl($element);
         $helpButton = !$helpUrl ? '' : <<<EOD
-            <a target="_blank" class="icon icon-help" href="{$this->escapeHtml($helpUrl)}"
-                title="{$this->escapeHtml(__('Help'))}"><span>{$this->escapeHtml(__('Help'))}</span></a>
+            <a target="_blank" class="icon icon-help" href="{$this->esc($helpUrl)}"
+                title="{$this->esc(__('Help'))}"><span>{$this->esc(__('Help'))}</span></a>
             EOD;
 
         return <<<EOD
             <a href="#" class="icon icon-edit pceFullscreenOn"
-                title="{$this->escapeHtml(__('Edit'))}"><span>{$this->escapeHtml(__('Edit'))}</span></a>
+                title="{$this->esc(__('Edit'))}"><span>{$this->esc(__('Edit'))}</span></a>
             $helpButton
             <a target="_blank" class="icon icon-svg" href="{$this->getUrl('owebia_advancedsettingcore/debug/index')}"
-                title="{$this->escapeHtml(__('View Debug'))}">
+                title="{$this->esc(__('View Debug'))}">
                 <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
                     width="22" height="23" viewBox="0 0 416 448">
                     <g id="icomoon-ignore"></g>
@@ -125,5 +125,16 @@ EOD;
         </div>
     </div>
 EOD;
+    }
+
+    /**
+     * Escaped HTML text (AbstractBlock::escapeHtml() is deprecated)
+     *
+     * @param mixed $value
+     * @return string
+     */
+    private function esc($value): string
+    {
+        return (string) $this->_escaper->escapeHtml($value);
     }
 }

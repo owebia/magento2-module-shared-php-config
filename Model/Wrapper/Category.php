@@ -13,6 +13,9 @@ use Magento\Catalog\Api\Data\CategoryInterface;
 use Magento\Catalog\Api\CategoryRepositoryInterface;
 use Owebia\SharedPhpConfig\Model\WrapperContext;
 
+/**
+ * @property mixed $entity_id
+ */
 class Category extends SourceWrapper
 {
     /**

@@ -15,6 +15,10 @@ use Magento\InventoryApi\Api\GetSourceItemsBySkuInterface;
 use Owebia\SharedPhpConfig\Model\Wrapper;
 use Owebia\SharedPhpConfig\Model\WrapperContext;
 
+/**
+ * @property mixed $entity_id
+ * @property mixed $attribute_set_id
+ */
 class Product extends SourceWrapper
 {
     /**
