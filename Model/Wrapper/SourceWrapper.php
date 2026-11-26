@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Owebia\SharedPhpConfig\Model\Wrapper;
 
+use Magento\Framework\Api\CustomAttributesDataInterface;
 use Magento\Framework\DataObject;
 
 class SourceWrapper extends AbstractWrapper
@@ -84,6 +85,14 @@ class SourceWrapper extends AbstractWrapper
             if (method_exists($source, $method)) {
                 return $source->{$method}();
             }
+            // Custom attribute (e.g. of a customer): null when never filled
+            if ($source instanceof CustomAttributesDataInterface) {
+                $attribute = $source->getCustomAttribute($key);
+                return $attribute ? $attribute->getValue() : null;
+            }
+        } elseif ($source instanceof \stdClass) {
+            // Object built by the configuration itself, e.g. (object)['a' => 1]
+            return $source->{$key} ?? null;
         }
         return null;
     }
