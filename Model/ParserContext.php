@@ -28,11 +28,6 @@ class ParserContext implements ParserContextInterface
     private FunctionProviderPoolInterface $functionProviderPool;
 
     /**
-     * @var FunctionProviderInterface
-     */
-    private FunctionProviderInterface $mainFunctionProvider;
-
-    /**
      * @var RegistryInterface
      */
     private $registry;

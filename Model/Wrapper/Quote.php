@@ -169,11 +169,6 @@ class Quote extends SourceWrapper
         $subtotalWithDiscountInclTax = 0;
 
         foreach ($items as $item) {
-            /*$type = $item->getProduct()->getTypeId();
-            $parentItemId = $item->getParentItemId();
-            $parentItem = $items[$parentItemId] ?? null;
-            $parentType = isset($parentItem) ? $parentItem->getProduct()->getTypeId() : null;*/
-
             $baseRowTotalExclTax = $item->getBaseRowTotal();
             $baseDiscountAmount = $item->getBaseDiscountAmount();
             $taxFactor = 1 + $item->getTaxPercent() / 100;

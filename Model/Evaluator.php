@@ -38,11 +38,6 @@ class Evaluator
     private $debugOutput = [];
 
     /**
-     * @var array
-     */
-    private $errors = [];
-
-    /**
      * @var Escaper
      */
     private $escaper;
@@ -83,37 +78,16 @@ class Evaluator
     public function reset()
     {
         $this->debugOutput = [];
-        $this->errors = [];
     }
 
     /**
      * @param string $msg
-     * @param mixed $expr
-     * @throws Exception
+     * @param mixed $expr The expression in error: names it where the error is raised, not in the message
+     * @throws LocalizedException
      */
     private function error($msg, $expr)
     {
-        $trace = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS);
-        $this->errors[] = [
-            'level' => 'ERROR',
-            'msg' => $msg,
-            // 'code' => $this->prettyPrint($expr),
-            'expression' => $expr,
-            'line' => $trace[0]['line']
-        ];
         throw new LocalizedException(__($msg));
-    }
-
-    /**
-     * @return string
-     */
-    public function getErrorMessage()
-    {
-        $msg = [];
-        foreach ($this->errors as $error) {
-            $msg[] = $error['msg'];
-        }
-        return implode('<br/>', $msg);
     }
 
     /**
@@ -165,7 +139,6 @@ class Evaluator
                     return 'array(size:' . count($value) . ')';
                 }
             }
-            // return $this->getPrettyPrinter()->pExpr_Array(new Node\Expr\Array_($value));
             return var_export($value, true) ?? '';
         } elseif (is_object($value)) {
             if ($value instanceof Node) {
