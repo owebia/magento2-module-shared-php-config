@@ -3,6 +3,9 @@
 
 Module: `owebia/magento2-module-shared-php-config`
 
+### 6.2.0-wip (Dec 2, 2026)
+- ⚠️ breaking: requires PHP 8.2 or later (Magento 2.4.7+)
+
 ### 6.1.8 (Nov 27, 2026)
 - chore: replace deprecated Magento calls
 
